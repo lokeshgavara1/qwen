@@ -47,7 +47,7 @@ subject = issuer = x509.Name([
     x509.NameAttribute(NameOID.STATE_OR_PROVINCE_NAME, u"Andhra Pradesh"),
     x509.NameAttribute(NameOID.LOCALITY_NAME, u"Vizianagaram"),
     x509.NameAttribute(NameOID.ORGANIZATION_NAME, u"CUTM"),
-    x509.NameAttribute(NameOID.COMMON_NAME, u"172.16.8.4"),
+    x509.NameAttribute(NameOID.COMMON_NAME, u"172.16.11.231"),
 ])
 print("[OK] Subject configured")
 
@@ -68,12 +68,10 @@ cert = x509.CertificateBuilder().subject_name(
 ).add_extension(
     x509.SubjectAlternativeName([
         x509.IPAddress(ipaddress.IPv4Address("127.0.0.1")),
-        x509.IPAddress(ipaddress.IPv4Address("172.16.8.170")),
-        x509.IPAddress(ipaddress.IPv4Address("172.16.8.4")),
+        x509.IPAddress(ipaddress.IPv4Address("172.16.11.231")),
         x509.DNSName(u"localhost"),
         x509.DNSName(u"127.0.0.1"),
-        x509.DNSName(u"172.16.8.170"),
-        x509.DNSName(u"172.16.8.4"),
+        x509.DNSName(u"172.16.11.231"),
     ]),
     critical=False,
 ).sign(private_key, hashes.SHA256(), default_backend())

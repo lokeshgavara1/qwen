@@ -1,10 +1,10 @@
 @echo off
-title Qwen AI Gateway - Local RTX 4060 Ti Node (172.16.8.170:8000)
+title Qwen AI Gateway - Local RTX 4060 Ti Node (172.16.11.231:8000)
 color 0A
 
 echo ======================================================================
 echo   QWEN AI GATEWAY - LOCAL GPU WORKSTATION
-echo   Host IP: 172.16.8.170  ^|  Port: 8000
+echo   Host IP: 172.16.11.231  ^|  Port: 8000
 echo   Public Domain Proxy: https://qwen.cutm.ac.in
 echo ======================================================================
 echo.

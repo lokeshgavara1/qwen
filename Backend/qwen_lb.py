@@ -79,8 +79,8 @@ WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
 WHISPER_CPU_THREADS = int(os.getenv("WHISPER_CPU_THREADS", "4"))
 whisper_model: Optional[Any] = None
 
-# Remote Image Server: Points to the dedicated RTX 4060 Ti GPU Workstation
-REMOTE_IMAGE_SERVER = os.getenv("REMOTE_IMAGE_SERVER", "http://172.16.8.170:8000")
+# Remote Image Server: Optional offload URL if FLUX is hosted on another GPU node
+REMOTE_IMAGE_SERVER = os.getenv("REMOTE_IMAGE_SERVER", "")
 
 ###############################################################################
 # CONFIGURATION & SERVERS
@@ -88,8 +88,9 @@ REMOTE_IMAGE_SERVER = os.getenv("REMOTE_IMAGE_SERVER", "http://172.16.8.170:8000
 
 SERVERS = {
     "gpu_workstation": {
+        # Main PC (172.16.11.231) running local Ollama + FastAPI Gateway
         "url": os.getenv("GPU_WORKSTATION_URL", "http://127.0.0.1:11434"),
-        "models": ["mistral:7b", "qwen2.5vl:7b", "qwen3.8:27b"],
+        "models": ["mistral:7b", "qwen2.5-coder:32b", "qwen2.5vl:7b", "qwen3.8:27b"],
         "priority": 1,
     },
     "server1": {
@@ -98,7 +99,8 @@ SERVERS = {
         "priority": 2,
     },
     "coding": {
-        "url": "http://172.16.11.231:11434",
+        # Old main PC worker (codebase IP: 172.16.8.170; override with OLD_MAIN_PC_URL if reassigned, e.g. 172.16.8.120)
+        "url": os.getenv("OLD_MAIN_PC_URL", "http://172.16.8.170:11434"),
         "models": ["mistral:7b", "qwen2.5-coder:32b", "qwen3:32b", "qwen3:30b-a3b"],
         "priority": 3,
     },
@@ -482,13 +484,22 @@ async def periodic_health_check():
 async def warmup_models():
     await asyncio.sleep(0.5)
     # Warm up local primary model with optimized options so first user request is instant
-    if SERVER_STATE.get("gpu_workstation", {}).get("online"):
-        url = SERVER_STATE["gpu_workstation"]["url"]
+    gpu_state = SERVER_STATE.get("gpu_workstation", {})
+    if gpu_state.get("online"):
+        url = gpu_state["url"]
         try:
+            tags_res = await http_client.get(f"{url}/api/tags", timeout=3.0)
+            live_models = [
+                m["name"] for m in tags_res.json().get("models", []) if "name" in m
+            ] if tags_res.status_code == 200 else []
+            target_model = next(
+                (m for m in ("qwen3.8:27b", "mistral:7b", "qwen2.5-coder:32b") if m in live_models),
+                live_models[0] if live_models else "mistral:7b",
+            )
             await http_client.post(
                 f"{url}/api/generate",
                 json={
-                    "model": "qwen3.8:27b",
+                    "model": target_model,
                     "prompt": "hi",
                     "stream": False,
                     "keep_alive": "24h",
@@ -496,7 +507,7 @@ async def warmup_models():
                 },
                 timeout=30.0
             )
-            log("[OK] Warmed primary qwen3.8:27b on gpu_workstation (keep_alive=24h, num_ctx=2048, num_thread=8)")
+            log(f"[OK] Warmed primary {target_model} on gpu_workstation (keep_alive=24h, num_ctx=2048, num_thread=8)")
         except Exception as e:
             log(f"Primary model warmup deferred: {e}")
 
@@ -589,8 +600,8 @@ log("Mounted /generated_images static directory [OK]")
 
 async def forward_image_generation(body: dict) -> Optional[dict]:
     """
-    If local FLUX model is not installed (e.g. running on the central gateway),
-    forward image generation to the dedicated RTX 4060 Ti GPU Workstation (172.16.8.170:8000).
+    If local FLUX model is not installed, optionally forward image generation
+    to REMOTE_IMAGE_SERVER when configured.
     """
     if not REMOTE_IMAGE_SERVER:
         return None
@@ -1004,7 +1015,7 @@ async def generate(request: Request):
             if not gen_result or not gen_result.get("success"):
                 if is_explicit_image_req:
                     return JSONResponse(
-                        {"error": "Image generation engine (FLUX.1 [schnell] 4-bit) is not reachable on this server or GPU workstation (172.16.8.170:8000).", "conversation_id": conversation_id},
+                        {"error": "Image generation engine (FLUX.1 [schnell] 4-bit) is not installed locally and no REMOTE_IMAGE_SERVER is configured.", "conversation_id": conversation_id},
                         status_code=503
                     )
                 else:
@@ -1879,7 +1890,7 @@ async def api_generate_image(request: Request):
         if remote_res:
             return JSONResponse(remote_res)
         return JSONResponse(
-            {"error": "FLUX.1 [schnell] 4-bit model is not available locally or on GPU workstation (172.16.8.170:8000)."},
+            {"error": "FLUX.1 [schnell] 4-bit model is not installed locally and no REMOTE_IMAGE_SERVER is configured."},
             status_code=503
         )
 
@@ -1953,7 +1964,7 @@ async def openai_images_generations(request: Request):
         except Exception as e:
             log(f"[REMOTE_IMAGE] OpenAI images forward error: {e}")
         return JSONResponse(
-            {"error": "FLUX.1 [schnell] 4-bit model is not available locally or on GPU workstation (172.16.8.170:8000)."},
+            {"error": "FLUX.1 [schnell] 4-bit model is not installed locally and no REMOTE_IMAGE_SERVER is configured."},
             status_code=503
         )
 

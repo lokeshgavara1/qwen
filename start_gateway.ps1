@@ -1,10 +1,10 @@
 # Qwen AI Gateway - PowerShell Launcher
-$Host.UI.RawUI.WindowTitle = "Qwen AI Gateway (172.16.8.170:8000)"
+$Host.UI.RawUI.WindowTitle = "Qwen AI Gateway (172.16.11.231:8000)"
 
 Write-Host "======================================================================" -ForegroundColor Cyan
 Write-Host "  CUTM AI GATEWAY - PRIMARY GPU WORKSTATION CONTROLLER" -ForegroundColor Green
-Write-Host "  Local IP: 172.16.8.170  |  Port: 8000" -ForegroundColor Yellow
-Write-Host "  Forwarding Gateway: https://qwen.cutm.ac.in -> http://172.16.8.170:8000" -ForegroundColor White
+Write-Host "  Local IP: 172.16.11.231  |  Port: 8000" -ForegroundColor Yellow
+Write-Host "  Forwarding Gateway: https://qwen.cutm.ac.in -> http://172.16.11.231:8000" -ForegroundColor White
 Write-Host "======================================================================" -ForegroundColor Cyan
 
 # 1. Check Ollama
